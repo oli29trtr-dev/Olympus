@@ -1,0 +1,150 @@
+import React, { useState, useEffect, useRef } from 'react';
+import { 
+  StyleSheet, View, Text, Animated, Dimensions, 
+  ScrollView, StatusBar, TouchableOpacity 
+} from 'react-native';
+
+const { width, height } = Dimensions.get('window');
+
+// 1. MOTIVATIONAL RITUAL SCREEN
+const QuoteScreen = ({ onFinish }) => {
+  const fadeAnim = useRef(new Animated.Value(0)).current;
+  const quotes = [
+    "Simplicity is the ultimate sophistication.",
+    "The soul never thinks without a picture.",
+    "Excellence is not an act, but a habit."
+  ];
+  const [quote] = useState(quotes[Math.floor(Math.random() * quotes.length)]);
+
+  useEffect(() => {
+    Animated.sequence([
+      Animated.timing(fadeAnim, { toValue: 1, duration: 2000, useNativeDriver: true }),
+      Animated.delay(1500),
+      Animated.timing(fadeAnim, { toValue: 0, duration: 1000, useNativeDriver: true })
+    ]).start(() => onFinish());
+  }, []);
+
+  return (
+    <View style={styles.quoteContainer}>
+      <Animated.Text style={[styles.quoteText, { opacity: fadeAnim }]}>
+        {quote}
+      </Animated.Text>
+    </View>
+  );
+};
+
+// 2. MAIN APPLICATION COMPONENT
+export default function OlympusApp() {
+  const [isAppReady, setIsAppReady] = useState(false);
+  const scrollX = useRef(new Animated.Value(0)).current;
+  const timeProgress = useRef(new Animated.Value(0)).current;
+
+  // Calculate day progress (unavoidable bar)
+  useEffect(() => {
+    if (isAppReady) {
+      const now = new Date();
+      const totalMinutesInDay = 24 * 60;
+      const currentMinutes = (now.getHours() * 60) + now.getMinutes();
+      const progressPercent = currentMinutes / totalMinutesInDay;
+
+      Animated.timing(timeProgress, {
+        toValue: progressPercent * 100,
+        duration: 2500,
+        useNativeDriver: false,
+      }).start();
+    }
+  }, [isAppReady]);
+
+  // Interpolate Background Colors: Archive -> Today -> Focus
+  const bgColor = scrollX.interpolate({
+    inputRange: [0, width, width * 2],
+    outputRange: ['#1A1A1D', '#0D1117', '#121B14'], 
+  });
+
+  if (!isAppReady) return <QuoteScreen onFinish={() => setIsAppReady(true)} />;
+
+  return (
+    <Animated.View style={[styles.container, { backgroundColor: bgColor }]}>
+      <StatusBar barStyle="light-content" />
+      
+      {/* THE UNAVOIDABLE PROGRESS BAR */}
+      <View style={styles.topBarContainer}>
+        <View style={styles.fullTrack}>
+          <Animated.View 
+            style={[styles.timeFill, { width: timeProgress.interpolate({
+              inputRange: [0, 100], outputRange: ['0%', '100%']
+            })}]} 
+          />
+          {/* Achievement Layer (Example: User did 60% of habits) */}
+          <View style={[styles.achievementFill, { width: '60%' }]} />
+        </View>
+      </View>
+
+      <Animated.ScrollView
+        horizontal
+        pagingEnabled
+        showsHorizontalScrollIndicator={false}
+        onScroll={Animated.event(
+          [{ nativeEvent: { contentOffset: { x: scrollX } } }],
+          { useNativeDriver: false }
+        )}
+        scrollEventThrottle={16}
+      >
+        {/* PAGE 1: THE ARCHIVE */}
+        <View style={styles.page}>
+          <Text style={styles.pageLabel}>THE ARCHIVE</Text>
+          <Text style={styles.emptyState}>Your past legends are stored here.</Text>
+        </View>
+
+        {/* PAGE 2: TODAY (MAIN) */}
+        <View style={styles.page}>
+          <Text style={styles.dateLabel}>MAY 04, 2026</Text>
+          <View style={styles.habitList}>
+            <HabitItem title="Morning Run" completed={true} />
+            <HabitItem title="Chemistry Study" completed={false} />
+            <HabitItem title="Weightlifting" completed={true} />
+            <HabitItem title="Meditate" completed={false} />
+          </View>
+        </View>
+
+        {/* PAGE 3: FOCUS */}
+        <View style={styles.page}>
+          <Text style={styles.pageLabel}>DEEP FOCUS</Text>
+          <TouchableOpacity style={styles.focusButton}>
+            <Text style={styles.focusText}>Begin Session</Text>
+          </TouchableOpacity>
+        </View>
+      </Animated.ScrollView>
+    </Animated.View>
+  );
+}
+
+// Sub-component for Habit Lines
+const HabitItem = ({ title, completed }) => (
+  <View style={styles.habitRow}>
+    <Text style={[styles.habitTitle, { opacity: completed ? 1 : 0.3 }]}>{title}</Text>
+    <View style={[styles.indicator, completed ? styles.indicatorGold : styles.indicatorDim]} />
+  </View>
+);
+
+const styles = StyleSheet.create({
+  container: { flex: 1 },
+  quoteContainer: { flex: 1, backgroundColor: '#0D1117', justifyContent: 'center', alignItems: 'center' },
+  quoteText: { color: '#D4AF37', fontSize: 22, textAlign: 'center', fontFamily: 'serif', padding: 40, italic: true },
+  page: { width, height, padding: 40, justifyContent: 'center' },
+  topBarContainer: { position: 'absolute', top: 60, width: '100%', paddingHorizontal: 40, zIndex: 10 },
+  fullTrack: { height: 2, backgroundColor: 'rgba(255,255,255,0.1)', borderRadius: 1, overflow: 'hidden' },
+  timeFill: { height: '100%', backgroundColor: 'rgba(255,255,255,0.2)', position: 'absolute' },
+  achievementFill: { height: '100%', backgroundColor: '#D4AF37', position: 'absolute', shadowColor: '#D4AF37', shadowRadius: 4, shadowOpacity: 0.5 },
+  dateLabel: { color: 'white', fontSize: 12, letterSpacing: 4, marginBottom: 40, textAlign: 'center', opacity: 0.6 },
+  habitList: { marginTop: 20 },
+  habitRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 15, borderBottomWidth: 0.5, borderBottomColor: 'rgba(255,255,255,0.05)' },
+  habitTitle: { color: 'white', fontSize: 20, fontFamily: 'serif' },
+  indicator: { width: 8, height: 8, borderRadius: 4 },
+  indicatorGold: { backgroundColor: '#D4AF37' },
+  indicatorDim: { borderWidth: 1, borderColor: 'rgba(255,255,255,0.2)' },
+  pageLabel: { color: '#D4AF37', fontSize: 14, letterSpacing: 5, textAlign: 'center', marginBottom: 20 },
+  emptyState: { color: 'white', opacity: 0.3, textAlign: 'center' },
+  focusButton: { alignSelf: 'center', padding: 20, borderWidth: 0.5, borderColor: '#D4AF37', marginTop: 20 },
+  focusText: { color: '#D4AF37', letterSpacing: 2 }
+});
